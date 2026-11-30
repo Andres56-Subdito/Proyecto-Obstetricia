@@ -1,0 +1,5 @@
+# Build WebGL de Unity (81 MB): se genera desde el proyecto Unity con
+# Tools > Obstetricia > Construir versión Web (WebGL) y se copia a public/unity/.
+# El resto de lo que se ignora (node_modules, dist, .env.local...) está en el .gitignore de la raíz del repo.
+public/unity/*
+!public/unity/README.md

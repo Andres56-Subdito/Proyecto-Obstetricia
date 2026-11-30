@@ -40,11 +40,13 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'rest_framework',            # Django REST Framework
     'rest_framework.authtoken',  # autenticación por token (tabla de tokens)
-    'django_filters',            # filtros por campo en los listados 
+    'django_filters',            # filtros por campo en los listados
+    'corsheaders',               # CORS: permite que la página (otro origen) le pida datos a la API
     'plataforma',                # nuestra app
 ]
 
 MIDDLEWARE = [
+    'corsheaders.middleware.CorsMiddleware',  # CORS: tiene que ir antes de CommonMiddleware
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -165,3 +167,15 @@ LOGIN_BLOQUEO_SEGUNDOS = 300    # tiempo de bloqueo al llegar al máximo: 5 minu
 # Adónde lleva el «Log in» / «Log out» de la interfaz navegable de DRF.
 LOGIN_REDIRECT_URL = '/api/'
 LOGOUT_REDIRECT_URL = '/api/'
+
+# ---------------------------------------------------------------------------
+# CORS (Cross-Origin Resource Sharing): qué páginas pueden pedirle datos a esta API desde el navegador.
+# La página (React + Vite) corre en otro origen (puerto 5173) que la API (puerto 8000), y el navegador bloquea
+# esas peticiones a menos que el servidor las autorice. Se autoriza SOLO nuestra página, no cualquier sitio.
+# localhost y 127.0.0.1 cuentan como orígenes distintos, por eso van los dos.
+# Al desplegar se agrega aquí la URL pública del Frontend.
+# ---------------------------------------------------------------------------
+CORS_ALLOWED_ORIGINS = [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+]

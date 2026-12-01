@@ -5,13 +5,15 @@
 # La segunda es validate_<campo>(self, valor) la cual es una regla para un campo y la tercera es validate(self, attrs) la cual es una regla que mira varios campos a la vez
 # Cuando una regla falla la API responde 400 con el motivo y no guarda nada.
 
+from asyncio import mixins
+
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from rest_framework import serializers
 
-from .models import BloqueContenido, BloqueInicio, Curso, Opcion, Perfil, Pregunta, Resultado, TextoSitio
+from .models import BloqueContenido, BloqueInicio, Curso, Opcion, Perfil, Pregunta, Resultado, ResultadoInmersivo, TextoSitio
 from .permisos import es_personal
 
 class OpcionSerializer(serializers.ModelSerializer):
@@ -57,7 +59,7 @@ class BloqueContenidoSerializer(serializers.ModelSerializer): # esta clase convi
 
     class Meta:
         model = BloqueContenido
-        fields = ['id', 'curso', 'curso_titulo', 'seccion', 'titulo', 'texto', 'url_imagen', 'url_video', 'enlace', 'orden']
+        fields = ['id', 'curso', 'curso_titulo', 'seccion', 'titulo', 'texto', 'url_imagen', 'url_video', 'enlace', 'url_video_360', 'guia_360', 'orden'] #se agregaron los campos url_video_360 y guia_360 para el bloque de contenido de realidad inmersiva
 
 
 class CursoSerializer(serializers.ModelSerializer): # esta clase convierte el modelo Curso a JSON y valida los datos que llegan, incluyendo sus bloques y preguntas
@@ -186,3 +188,23 @@ class UsuarioSerializer(serializers.ModelSerializer): # esta clase convierte el 
 class LoginSerializer(serializers.Serializer): # esta clase valida los datos que se envían para iniciar sesión, que son el correo o usuario y la contraseña, y no devuelve la contraseña en las respuestas
     username = serializers.CharField(label='Correo o usuario')
     password = serializers.CharField(style={'input_type': 'password'})
+
+
+
+class ResultadoInmersivoSerializer(serializers.ModelSerializer):
+    alumno_nombre = serializers.CharField(source='alumno.first_name', read_only=True)
+    curso_titulo = serializers.CharField(source='curso.titulo', read_only=True)
+    porcentaje = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = ResultadoInmersivo
+        fields = ['id', 'alumno', 'alumno_nombre', 'curso', 'curso_titulo', 'modulo', 'correctas', 'total',
+                  'puntaje', 'porcentaje', 'modo', 'fecha']
+        read_only_fields = ['alumno']  # el alumno es SIEMPRE quien envía (no se puede guardar a nombre de otro)
+
+    def validate(self, datos):
+        if datos['correctas'] > datos['total']:
+            raise serializers.ValidationError('Las correctas no pueden ser más que el total.')
+        return datos
+
+

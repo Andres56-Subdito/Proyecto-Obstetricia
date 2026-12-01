@@ -51,6 +51,7 @@ class Curso(models.Model): # esta clase representa un curso de la plataforma, qu
     orden = models.PositiveIntegerField('posición', default=0)  # solo el Administrador la cambia
     creado_en = models.DateTimeField('fecha de creación', default=timezone.now, editable=False)
 
+
     class Meta:
         ordering = ['orden', 'id']
         verbose_name = 'curso'
@@ -58,6 +59,16 @@ class Curso(models.Model): # esta clase representa un curso de la plataforma, qu
 
     def __str__(self):
         return self.titulo
+
+    MODULOS_INMERSIVOS = [
+        ('', 'Mesa UCEN (el alumno elige)'),
+        ('fisio', 'Programa Fisio-balón'),
+        ('legal', 'Programa Legal'),
+        ('sala', 'Sala virtual de obstetricia'),
+    ]
+    modulo_inmersivo = models.CharField('programa inmersivo', max_length=10, choices=MODULOS_INMERSIVOS, blank=True)
+
+    #estos valores son los mismos que `IMMERSIVE_MODULES` en `web/src/constants.js`. Con `choices`, si alguien manda otro valor, la API responde `400` 
 
 
 class BloqueContenido(models.Model): #esta clase representa un bloque de contenido de un curso, que puede ser teórico o práctico, y tiene un título, un texto, una imagen, un video y/o un enlace a un recurso.
@@ -72,6 +83,11 @@ class BloqueContenido(models.Model): #esta clase representa un bloque de conteni
     url_video = models.URLField('video de YouTube', blank=True)  # se usa en Teórico
     enlace = models.URLField('enlace a un recurso', blank=True)  # se usa en Práctico
     orden = models.PositiveIntegerField('posición', default=0)
+
+    # campos para el bloque de contenido de realidad inmersiva 
+    url_video_360 = models.CharField('video 360 en mp4 para ver en VR', max_length=500, blank=True)
+    guia_360 = models.TextField('guia del video 360 (minuto:segundo | texto | pausa)', blank=True)
+
 
     class Meta:
         ordering = ['curso', 'seccion', 'orden', 'id']
@@ -176,3 +192,28 @@ class TextoSitio(models.Model):
 
     def __str__(self):
         return self.clave
+
+class ResultadoInmersivo(models.Model):
+
+    # clase que guarda el resultado de la prueba final de un alumno en un curso inmersivo, la prueba se rinde una vez y esta queda bloqueada hasta que un profesor/administrador pone `repeticion_permitida = True` y 
+    # al volver a rendirla ese permiso se consume (vuelve a False) y suben los `intentos`
+    # el puntaje de la prueba lo calcula el servidor en calificacion.py
+
+    alumno = models.ForeignKey(User, on_delete=models.CASCADE, related_name='resultados_inmersivos')
+    curso = models.ForeignKey(Curso, on_delete=models.CASCADE, related_name='resultados_inmersivos')
+    puntaje = models.PositiveIntegerField('respuestas correctas', default=0)
+    total = models.PositiveIntegerField('preguntas corregibles', default=0)
+    porcentaje = models.PositiveIntegerField('porcentaje', default=0, validators=[MaxValueValidator(100)])
+    intentos = models.PositiveIntegerField('intentos', default=1)
+    repeticion_permitida = models.BooleanField('permitir repetir', default=False)
+    fecha_envio = models.DateTimeField('último envío', auto_now=True)
+
+    class Meta:
+            ordering = ['-fecha']
+    
+    @property
+    def porcentaje(self):
+        return round(self.correctas * 100 / self.total) if self.total else 0
+
+
+    # el serializer, vista y ruta de esta clase se encuentran en plataforma/serializers.py, plataforma/views.py y plataforma/urls.py respectivamente, siguiendo el mismo patrón de `ResultadoViewSet`

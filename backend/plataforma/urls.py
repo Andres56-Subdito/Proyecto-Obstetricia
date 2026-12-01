@@ -4,7 +4,7 @@ from rest_framework.routers import APIRootView, DefaultRouter
 
 from .views import (
     BloqueContenidoViewSet, BloqueInicioViewSet, CursoViewSet, LoginView, LogoutView, OpcionViewSet,
-    PreguntaViewSet, ResultadoViewSet, TextoSitioViewSet, UsuarioViewSet,
+    PreguntaViewSet, ResultadoInmersivoViewSet, ResultadoViewSet, TextoSitioViewSet, UsuarioViewSet,
 )
 
 
@@ -26,6 +26,10 @@ router.register('resultados', ResultadoViewSet, basename='resultado')  # basenam
 router.register('usuarios', UsuarioViewSet)
 router.register('bloques-inicio', BloqueInicioViewSet)
 router.register('textos-sitio', TextoSitioViewSet)
+router.register('resultados-inmersivos', ResultadoInmersivoViewSet, basename='resultado-inmersivo')
+router.register('login', LoginView, basename='login')  # basename: este ViewSet no define `queryset`
+router.register('logout', LogoutView, basename='logout')  # basename: este ViewSet no define `queryset`
+
 
 urlpatterns = [
     path('login/', LoginView.as_view(), name='login'),    # inicio de sesión con token

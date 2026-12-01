@@ -20,10 +20,10 @@ from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from .calificacion import PORCENTAJE_APROBACION, corregir
-from .models import BloqueContenido, BloqueInicio, Curso, Opcion, Perfil, Pregunta, Resultado, TextoSitio
+from .models import BloqueContenido, BloqueInicio, Curso, Opcion, Perfil, Pregunta, Resultado, ResultadoInmersivo, TextoSitio
 from .seguridad import esta_bloqueado, segundos_de_bloqueo
 from .permisos import (AdminOLectura, PersonalOLectura, SoloAdmin, SoloPersonal, UsuarioConRol, datos_de_sesion, es_admin, es_personal, obtener_rol,)
-from .serializers import (BloqueContenidoSerializer, BloqueInicioSerializer, CursoSerializer, LoginSerializer, OpcionSerializer, PreguntaSerializer, RespuestasSerializer, ResultadoSerializer, TextoSitioSerializer, UsuarioSerializer,)
+from .serializers import (BloqueContenidoSerializer, BloqueInicioSerializer, CursoSerializer, LoginSerializer, OpcionSerializer, PreguntaSerializer, RespuestasSerializer, ResultadoInmersivoSerializer, ResultadoSerializer, TextoSitioSerializer, UsuarioSerializer,)
 
 class LoginView(GenericAPIView): # esta clase maneja el inicio de sesión, que es un POST con usuario/correo y contraseña, y devuelve un token y los datos del usuario, incluido su rol
     
@@ -335,3 +335,16 @@ class TextoSitioViewSet(viewsets.ModelViewSet): # esta clase maneja el CRUD de l
     filterset_fields = ['clave']
     search_fields = ['clave', 'valor']
     ordering_fields = ['clave', 'actualizado_en']
+
+
+class ResultadoInmersivoViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin,
+                                mixins.DestroyModelMixin, viewsets.GenericViewSet):
+    serializer_class = ResultadoInmersivoSerializer
+    filterset_fields = ['curso', 'alumno', 'modulo']
+
+    def get_queryset(self):  # el alumno ve solo los suyos; profesor y admin ven todos
+        qs = ResultadoInmersivo.objects.select_related('alumno', 'curso')
+        return qs if es_personal(self.request.user) else qs.filter(alumno=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(alumno=self.request.user)

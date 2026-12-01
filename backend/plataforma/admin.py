@@ -2,13 +2,14 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
 
-from .models import BloqueContenido, BloqueInicio, Curso, Opcion, Perfil, Pregunta, Resultado, TextoSitio
+from .models import BloqueContenido, BloqueInicio, Curso, Opcion, Perfil, Pregunta, Resultado, ResultadoInmersivo, TextoSitio
 
 admin.site.register(Curso)
 admin.site.register(BloqueContenido)
 admin.site.register(Pregunta)
 admin.site.register(Opcion)
 admin.site.register(Resultado)
+admin.site.register(ResultadoInmersivo)
 admin.site.register(BloqueInicio)
 admin.site.register(TextoSitio)
 admin.site.register(Perfil)

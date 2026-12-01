@@ -41,6 +41,16 @@ class Perfil(models.Model): # esta clase representa el perfil de un usuario, que
 
 
 class Curso(models.Model): # esta clase representa un curso de la plataforma, que tiene un título, una imagen de portada, un video, un autor, una descripción, una actividad de evaluación
+
+    # programa de la experiencia Unity que abre un curso inmersivo. Son los mismos valores que `IMMERSIVE_MODULES` en
+    # frontend/src/constants.js. Con `choices`, si alguien manda otro valor, la API responde 400.
+    MODULOS_INMERSIVOS = [
+        ('', 'Mesa UCEN (el alumno elige)'),
+        ('fisio', 'Programa Fisio-balón'),
+        ('legal', 'Programa Legal'),
+        ('sala', 'Sala virtual de obstetricia'),
+    ]
+
     titulo = models.CharField('título', max_length=200)
     url_imagen = models.URLField('imagen de portada (URL)', blank=True)
     url_video = models.URLField('video (enlace de YouTube)', blank=True)
@@ -48,9 +58,9 @@ class Curso(models.Model): # esta clase representa un curso de la plataforma, qu
     descripcion = models.TextField('descripción', blank=True)
     evaluacion = models.TextField('actividad de evaluación', blank=True)
     es_inmersivo = models.BooleanField('realidad inmersiva', default=False)
+    modulo_inmersivo = models.CharField('programa inmersivo', max_length=10, choices=MODULOS_INMERSIVOS, blank=True)
     orden = models.PositiveIntegerField('posición', default=0)  # solo el Administrador la cambia
     creado_en = models.DateTimeField('fecha de creación', default=timezone.now, editable=False)
-
 
     class Meta:
         ordering = ['orden', 'id']
@@ -59,16 +69,6 @@ class Curso(models.Model): # esta clase representa un curso de la plataforma, qu
 
     def __str__(self):
         return self.titulo
-
-    MODULOS_INMERSIVOS = [
-        ('', 'Mesa UCEN (el alumno elige)'),
-        ('fisio', 'Programa Fisio-balón'),
-        ('legal', 'Programa Legal'),
-        ('sala', 'Sala virtual de obstetricia'),
-    ]
-    modulo_inmersivo = models.CharField('programa inmersivo', max_length=10, choices=MODULOS_INMERSIVOS, blank=True)
-
-    #estos valores son los mismos que `IMMERSIVE_MODULES` en `web/src/constants.js`. Con `choices`, si alguien manda otro valor, la API responde `400` 
 
 
 class BloqueContenido(models.Model): #esta clase representa un bloque de contenido de un curso, que puede ser teórico o práctico, y tiene un título, un texto, una imagen, un video y/o un enlace a un recurso.
@@ -84,10 +84,10 @@ class BloqueContenido(models.Model): #esta clase representa un bloque de conteni
     enlace = models.URLField('enlace a un recurso', blank=True)  # se usa en Práctico
     orden = models.PositiveIntegerField('posición', default=0)
 
-    # campos para el bloque de contenido de realidad inmersiva 
+    # campos de los videos 360° del Práctico. CharField (y no URLField) para aceptar también rutas de la propia página,
+    # como /videos360/practica-fisiobalon.mp4
     url_video_360 = models.CharField('video 360 en mp4 para ver en VR', max_length=500, blank=True)
     guia_360 = models.TextField('guia del video 360 (minuto:segundo | texto | pausa)', blank=True)
-
 
     class Meta:
         ordering = ['curso', 'seccion', 'orden', 'id']
@@ -193,27 +193,31 @@ class TextoSitio(models.Model):
     def __str__(self):
         return self.clave
 
+
 class ResultadoInmersivo(models.Model):
 
-    # clase que guarda el resultado de la prueba final de un alumno en un curso inmersivo, la prueba se rinde una vez y esta queda bloqueada hasta que un profesor/administrador pone `repeticion_permitida = True` y 
-    # al volver a rendirla ese permiso se consume (vuelve a False) y suben los `intentos`
-    # el puntaje de la prueba lo calcula el servidor en calificacion.py
+    # clase que guarda cada evaluación que un alumno termina DENTRO de la experiencia Unity (modo escritorio en la página).
+    # Es distinta de `Resultado` (la Prueba final): aquí los intentos son ilimitados y cada intento es una fila nueva.
+    # Unity le avisa a la página (ImmersivePlayer.jsx) y la página hace POST /api/resultados-inmersivos/.
+    # El serializer, la vista y la ruta están en serializers.py, views.py y urls.py.
 
     alumno = models.ForeignKey(User, on_delete=models.CASCADE, related_name='resultados_inmersivos')
     curso = models.ForeignKey(Curso, on_delete=models.CASCADE, related_name='resultados_inmersivos')
-    puntaje = models.PositiveIntegerField('respuestas correctas', default=0)
-    total = models.PositiveIntegerField('preguntas corregibles', default=0)
-    porcentaje = models.PositiveIntegerField('porcentaje', default=0, validators=[MaxValueValidator(100)])
-    intentos = models.PositiveIntegerField('intentos', default=1)
-    repeticion_permitida = models.BooleanField('permitir repetir', default=False)
-    fecha_envio = models.DateTimeField('último envío', auto_now=True)
+    modulo = models.CharField('evaluación', max_length=80)
+    correctas = models.PositiveIntegerField('respuestas correctas')  # PositiveIntegerField: rechaza números negativos
+    total = models.PositiveIntegerField('total de preguntas')
+    puntaje = models.PositiveIntegerField('puntaje', default=0)
+    modo = models.CharField('modo', max_length=20, default='escritorio')
+    fecha = models.DateTimeField('fecha', auto_now_add=True)
 
     class Meta:
-            ordering = ['-fecha']
-    
+        ordering = ['-fecha']  # los más recientes primero
+        verbose_name = 'resultado inmersivo'
+        verbose_name_plural = 'resultados inmersivos'
+
+    def __str__(self):
+        return f'{self.alumno} - {self.modulo} ({self.correctas}/{self.total})'
+
     @property
-    def porcentaje(self):
+    def porcentaje(self):  # se calcula, no se guarda: así nunca queda desalineado con correctas y total
         return round(self.correctas * 100 / self.total) if self.total else 0
-
-
-    # el serializer, vista y ruta de esta clase se encuentran en plataforma/serializers.py, plataforma/views.py y plataforma/urls.py respectivamente, siguiendo el mismo patrón de `ResultadoViewSet`

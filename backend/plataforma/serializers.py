@@ -5,8 +5,6 @@
 # La segunda es validate_<campo>(self, valor) la cual es una regla para un campo y la tercera es validate(self, attrs) la cual es una regla que mira varios campos a la vez
 # Cuando una regla falla la API responde 400 con el motivo y no guarda nada.
 
-from asyncio import mixins
-
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -59,7 +57,9 @@ class BloqueContenidoSerializer(serializers.ModelSerializer): # esta clase convi
 
     class Meta:
         model = BloqueContenido
-        fields = ['id', 'curso', 'curso_titulo', 'seccion', 'titulo', 'texto', 'url_imagen', 'url_video', 'enlace', 'url_video_360', 'guia_360', 'orden'] #se agregaron los campos url_video_360 y guia_360 para el bloque de contenido de realidad inmersiva
+        # url_video_360 y guia_360: videos 360° del Práctico (se ven con el visor VR dentro de la página)
+        fields = ['id', 'curso', 'curso_titulo', 'seccion', 'titulo', 'texto', 'url_imagen', 'url_video', 'enlace',
+                  'url_video_360', 'guia_360', 'orden']
 
 
 class CursoSerializer(serializers.ModelSerializer): # esta clase convierte el modelo Curso a JSON y valida los datos que llegan, incluyendo sus bloques y preguntas
@@ -71,10 +71,9 @@ class CursoSerializer(serializers.ModelSerializer): # esta clase convierte el mo
         model = Curso
         fields = [
             'id', 'titulo', 'url_imagen', 'url_video', 'autor', 'descripcion', 'evaluacion',
-            'es_inmersivo', 'orden', 'creado_en', 'bloques', 'preguntas',
+            'es_inmersivo', 'modulo_inmersivo', 'orden', 'creado_en', 'bloques', 'preguntas',
         ]
         read_only_fields = ['creado_en']
-
 
 
 class ResultadoSerializer(serializers.ModelSerializer): # esta clase convierte el modelo Resultado a JSON y valida los datos que llegan, incluyendo el nombre y correo del alumno y el titulo del curso al que pertenece, 
@@ -190,8 +189,7 @@ class LoginSerializer(serializers.Serializer): # esta clase valida los datos que
     password = serializers.CharField(style={'input_type': 'password'})
 
 
-
-class ResultadoInmersivoSerializer(serializers.ModelSerializer):
+class ResultadoInmersivoSerializer(serializers.ModelSerializer): # esta clase convierte el modelo ResultadoInmersivo a JSON y valida los resultados que manda la experiencia Unity
     alumno_nombre = serializers.CharField(source='alumno.first_name', read_only=True)
     curso_titulo = serializers.CharField(source='curso.titulo', read_only=True)
     porcentaje = serializers.IntegerField(read_only=True)
@@ -202,9 +200,7 @@ class ResultadoInmersivoSerializer(serializers.ModelSerializer):
                   'puntaje', 'porcentaje', 'modo', 'fecha']
         read_only_fields = ['alumno']  # el alumno es SIEMPRE quien envía (no se puede guardar a nombre de otro)
 
-    def validate(self, datos):
+    def validate(self, datos): # regla que mira dos campos a la vez: no puede haber más correctas que preguntas
         if datos['correctas'] > datos['total']:
             raise serializers.ValidationError('Las correctas no pueden ser más que el total.')
         return datos
-
-

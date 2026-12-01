@@ -26,10 +26,8 @@ router.register('resultados', ResultadoViewSet, basename='resultado')  # basenam
 router.register('usuarios', UsuarioViewSet)
 router.register('bloques-inicio', BloqueInicioViewSet)
 router.register('textos-sitio', TextoSitioViewSet)
-router.register('resultados-inmersivos', ResultadoInmersivoViewSet, basename='resultado-inmersivo')
-router.register('login', LoginView, basename='login')  # basename: este ViewSet no define `queryset`
-router.register('logout', LogoutView, basename='logout')  # basename: este ViewSet no define `queryset`
-
+router.register('resultados-inmersivos', ResultadoInmersivoViewSet, basename='resultado-inmersivo')  # basename: define get_queryset, no `queryset`
+# login y logout NO van en el router (el router solo acepta ViewSets): están abajo con path().
 
 urlpatterns = [
     path('login/', LoginView.as_view(), name='login'),    # inicio de sesión con token

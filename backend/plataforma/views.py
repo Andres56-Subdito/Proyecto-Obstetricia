@@ -338,13 +338,28 @@ class TextoSitioViewSet(viewsets.ModelViewSet): # esta clase maneja el CRUD de l
 
 
 class ResultadoInmersivoViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin,
-                                mixins.DestroyModelMixin, viewsets.GenericViewSet):
+                                mixins.DestroyModelMixin, viewsets.GenericViewSet): # esta clase maneja los resultados de las evaluaciones hechas dentro de la experiencia Unity
+    """
+    Resultados de la experiencia inmersiva (Unity en la página, modo escritorio). Intentos ilimitados: cada envío es una fila nueva.
+      - Crear (POST): cualquier persona con sesión; se guarda SIEMPRE a nombre de quien la envía (no se puede enviar a nombre de otro).
+      - Ver (GET): el alumno solo ve los suyos; el profesor y el administrador ven todos.
+      - Editar: no existe (un resultado no se cambia).
+      - Eliminar (DELETE): solo el administrador.
+    Filtros: ?curso=1   ?alumno=5   ?modulo=texto
+    Orden:   ?ordering=-fecha   ?ordering=correctas
+    """
     serializer_class = ResultadoInmersivoSerializer
     filterset_fields = ['curso', 'alumno', 'modulo']
+    ordering_fields = ['fecha', 'correctas', 'puntaje']
 
     def get_queryset(self):  # el alumno ve solo los suyos; profesor y admin ven todos
         qs = ResultadoInmersivo.objects.select_related('alumno', 'curso')
         return qs if es_personal(self.request.user) else qs.filter(alumno=self.request.user)
 
-    def perform_create(self, serializer):
+    def get_permissions(self):  # borrar es solo del administrador (igual que en ResultadoViewSet)
+        if self.action == 'destroy':
+            return [SoloAdmin()]
+        return [UsuarioConRol()]
+
+    def perform_create(self, serializer):  # el alumno es quien inició sesión (viene del token), no lo que mande el JSON
         serializer.save(alumno=self.request.user)

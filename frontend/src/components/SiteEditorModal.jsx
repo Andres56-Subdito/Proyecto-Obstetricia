@@ -4,7 +4,7 @@ import { saveSiteText } from '../services/db';
 
 // Ventana del CMS: edita UN texto (o enlace de imagen/video) de la página de inicio.
 // `item` = { id, def, value, kind: 'text' | 'multiline' | 'image' | 'video' }
-//   id    -> clave con la que se guarda en Firestore
+//   id    -> clave con la que se guarda en el Backend (/api/textos-sitio/)
 //   def   -> texto original escrito en el código (al restaurar, se vuelve a este)
 //   value -> valor actual que se está mostrando
 const LABELS = {

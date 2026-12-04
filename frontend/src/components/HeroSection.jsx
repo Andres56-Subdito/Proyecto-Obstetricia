@@ -17,7 +17,7 @@ const HeroSection = () => {
       <div
         // CAMBIAR EFECTO DE LA IMAGEN: "opacity-60" controla qué tan oscura se ve la imagen (0 a 100).
         className="absolute inset-0 bg-cover bg-center mix-blend-overlay opacity-60"
-        // La URL de la imagen sale de Firestore (CMS) o, si no se ha editado, de DEFAULT_HERO_BG.
+        // La URL de la imagen sale del Backend (CMS) o, si no se ha editado, de DEFAULT_HERO_BG.
         style={{ backgroundImage: `url('${heroBg}')` }}
       ></div>
       <MediaEditButton id="hero_bg" def={DEFAULT_HERO_BG} label="Cambiar fondo" />

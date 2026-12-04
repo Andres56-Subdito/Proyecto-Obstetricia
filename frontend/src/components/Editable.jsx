@@ -7,7 +7,7 @@
 //   <EditableText id="clave_unica" def="Texto original" as="h2" className="..." />
 //   <EditableImage id="clave_unica" def="/images/foto.jpg" alt="..." className="..." />
 //
-// - `id`  : nombre único con el que se guarda en Firestore (no lo repitas en dos lugares).
+// - `id`  : nombre único con el que se guarda en el Backend, /api/textos-sitio/ (no lo repitas en dos lugares).
 // - `def` : valor original; se muestra mientras nadie lo haya editado.
 // =====================================================================
 import React from 'react';

@@ -7,8 +7,8 @@ import ContentBlock from '../components/ContentBlock';
 import BlockFormModal from '../components/BlockFormModal';
 import { EditableText, EditableImage, MediaEditButton, EditModeToggle, useSiteText } from '../components/Editable';
 import { useAuth } from '../context/AuthContext';
-import { useCourses, useSiteBlocks } from '../hooks/useFirestore';
-import { createSiteBlock, updateSiteBlock, deleteSiteBlock, seedCourses } from '../services/db';
+import { useCourses, useSiteBlocks } from '../hooks/useApi';
+import { createSiteBlock, updateSiteBlock, deleteSiteBlock } from '../services/db';
 import { toEmbedUrl } from '../utils/video';
 import { Sparkles, HeartHandshake, BookOpen, Award, CheckCircle2, Layers, Plus, Settings } from 'lucide-react';
 
@@ -16,7 +16,7 @@ import { Sparkles, HeartHandshake, BookOpen, Award, CheckCircle2, Layers, Plus, 
 // PÁGINA DE INICIO
 // =====================================================================
 // CMS: cada texto/imagen editable usa <EditableText id="..." def="texto original" />.
-//   - `id`  : clave única con la que el Administrador guarda su versión en Firestore.
+//   - `id`  : clave única con la que el Administrador guarda su versión en el Backend (/api/textos-sitio/).
 //   - `def` : texto original. Para cambiar el texto BASE (el que se ve si nadie lo editó),
 //             modifica `def` aquí. Para cambiarlo sin tocar código, usa "Editar página".
 // =====================================================================
@@ -35,32 +35,26 @@ const bulletRow = 'flex items-start gap-3.5 p-3.5 rounded-xl transition-colors h
 const bulletIcon = 'mt-1 flex-shrink-0 w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center';
 
 const Home = () => {
-  // Los cursos y bloques vienen de Firestore (colecciones "courses" y "siteBlocks").
+  // Los cursos y bloques vienen de la API de Django (GET /api/cursos/ y /api/bloques-inicio/).
   const { data: courses, loading: loadingCourses } = useCourses();
   const { data: blocks } = useSiteBlocks();
   const { isStaff, isAdmin } = useAuth();
   const [blockModal, setBlockModal] = useState(null); // null | {} (nuevo) | { block } (editar)
-  const [seeding, setSeeding] = useState(false);
 
   // Video de la sección "¿Qué es Sentir Nacer?" (editable por el administrador).
   const introVideo = toEmbedUrl(useSiteText('intro_video', 'https://www.youtube.com/embed/2p7-xX7m5hc'));
 
-  const handleSeed = async () => {
-    setSeeding(true);
-    try {
-      await seedCourses();
-    } catch (err) {
-      console.error(err);
-      alert('No se pudieron cargar los cursos. Revisa tus permisos y las reglas de Firestore.');
-    }
-    setSeeding(false);
-  };
-
   const handleSaveBlock = (values) =>
     blockModal.block ? updateSiteBlock(blockModal.block.id, values) : createSiteBlock(values);
 
-  const handleDeleteBlock = (block) => {
-    if (window.confirm(`¿Eliminar el bloque "${block.title}"?`)) deleteSiteBlock(block.id);
+  const handleDeleteBlock = async (block) => {
+    if (!window.confirm(`¿Eliminar el bloque "${block.title}"?`)) return;
+    try {
+      await deleteSiteBlock(block.id);
+    } catch (err) {
+      console.error(err);
+      alert(`No se pudo eliminar: ${err.message}`);
+    }
   };
 
   return (
@@ -392,13 +386,10 @@ const Home = () => {
           <div className="text-center text-gray-500">
             <p className="mb-4">Todavía no hay cursos publicados.</p>
             {isStaff && (
-              <button
-                onClick={handleSeed}
-                disabled={seeding}
-                className="bg-primary hover:bg-primary-dark text-white px-5 py-2.5 rounded-md transition-colors disabled:opacity-50"
-              >
-                {seeding ? 'Cargando...' : 'Cargar cursos iniciales'}
-              </button>
+              <p className="text-sm">
+                Crea uno desde el Panel, o carga los cursos de ejemplo en el Backend con{' '}
+                <code className="bg-gray-100 px-1 rounded">python manage.py cargar_datos_demo</code>.
+              </p>
             )}
           </div>
         )}

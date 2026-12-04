@@ -62,7 +62,7 @@ const QuestionFormModal = ({ question, onSave, onClose }) => {
       onClose();
     } catch (err) {
       console.error(err);
-      setError('No se pudo guardar. Verifica tus permisos e inténtalo de nuevo.');
+      setError(err.status === 400 ? `No se pudo guardar: ${err.message}` : 'No se pudo guardar. Verifica tus permisos e inténtalo de nuevo.');
       setSaving(false);
     }
   };

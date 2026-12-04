@@ -7,29 +7,23 @@
 //                Intentos ILIMITADOS. No se guarda nota ni se bloquea nada.
 //
 //   PRUEBA    -> isFinal={true},  field="prueba"   (examen final)
-//                UN solo intento. Al enviar, se guarda el resultado con retakeAllowed=false
-//                y la prueba queda BLOQUEADA. Solo si el profesor activa el interruptor
-//                "Repetir" (Panel > Resultados) el alumno podrá rendirla otra vez.
+//                UN solo intento. Al enviar, el BACKEND corrige y guarda el resultado, y la prueba
+//                queda BLOQUEADA. Solo si el profesor activa el interruptor "Repetir"
+//                (Panel > Resultados) el alumno podrá rendirla otra vez.
 //                (Los profesores/admin pueden probarla siempre sin que se guarde nada.)
 //
-// Las preguntas viven en courses/{id}.<field> -> [{ id, text, type, options, correct }]
+// Las preguntas vienen dentro del curso (GET /api/cursos/{id}/): [{ id, text, type, options, optionIds, correct }]
+// LA CORRECCIÓN LA HACE EL SERVIDOR (POST /api/cursos/{id}/rendir-prueba/): el alumno no recibe cuáles son
+// las respuestas correctas, así no las puede ver en el código de la página. El Backend devuelve la nota y,
+// por cada pregunta, si estuvo correcta o no.
 // =====================================================================
 import React, { useEffect, useRef, useState } from 'react';
 import { Plus, Pencil, Trash2, CheckCircle2, XCircle, Lock, Clock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useResult } from '../hooks/useFirestore';
-import { updateCourse, saveResult } from '../services/db';
+import { useResult } from '../hooks/useApi';
+import { saveQuestion, deleteQuestion, submitQuiz } from '../services/db';
 import QuestionFormModal, { QUESTION_TYPES } from './QuestionFormModal';
 import { PASS_PERCENT, FINAL_EXAM_TIME_LIMIT_MIN } from '../constants';
-
-// Corrige una pregunta. Devuelve true/false, o null si no se corrige (respuesta corta).
-// Para cambiar cómo se califica, modifica esta función.
-const grade = (q, answer) => {
-  if (q.type === 'text') return null;
-  if (q.type === 'single') return answer === q.correct[0];
-  const picked = (answer || []).slice().sort().join(',');
-  return picked === q.correct.slice().sort().join(',');
-};
 
 const formatTime = (seconds) =>
   `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
@@ -39,9 +33,9 @@ const QuizSection = ({ course, field, isFinal }) => {
   const questions = course[field] || [];
 
   const [answers, setAnswers] = useState({});
-  const [result, setResult] = useState(null); // { score, total, percent } tras enviar
+  const [result, setResult] = useState(null); // { score, total, percent, detalle } tras enviar
   const [sending, setSending] = useState(false);
-  const [saveError, setSaveError] = useState(false);
+  const [saveError, setSaveError] = useState(null); // mensaje si el envío falló
   const [modal, setModal] = useState(null); // null | {} (nueva) | { question } (editar)
 
   // Solo el alumno rindiendo la PRUEBA final queda registrado y sujeto al bloqueo.
@@ -54,20 +48,18 @@ const QuizSection = ({ course, field, isFinal }) => {
   // Práctico: siempre. Prueba: solo si el profesor lo autorizó (o es staff probando).
   const canRetry = !isFinal || isStaff || saved?.retakeAllowed === true;
 
-  // ----- Envío y corrección -----
+  // ----- Envío y corrección (en el servidor) -----
   const submit = async () => {
     if (sending || result) return;
     setSending(true);
-    setSaveError(false);
-    const graded = questions.filter((q) => q.type !== 'text');
-    const score = graded.filter((q) => grade(q, answers[q.id])).length;
-    const percent = graded.length ? Math.round((score / graded.length) * 100) : 100;
-    setResult({ score, total: graded.length, percent });
+    setSaveError(null);
     try {
-      if (tracked) await saveResult(user, course, score, graded.length, (saved?.attempts || 0) + 1);
+      // El Backend corrige; en la Prueba final también guarda el resultado y la bloquea.
+      setResult(await submitQuiz(course.id, field, questions, answers));
     } catch (err) {
-      console.error('No se pudo guardar el resultado:', err);
-      setSaveError(true);
+      console.error('No se pudo enviar la prueba:', err);
+      // 403 = ya la rindió y el profesor no autorizó otro intento (el Backend lo impide aunque se manipule la página).
+      setSaveError(err.status === 403 ? err.message : 'No se pudo enviar tu prueba. Revisa tu conexión e inténtalo de nuevo.');
     }
     setSending(false);
   };
@@ -80,7 +72,7 @@ const QuizSection = ({ course, field, isFinal }) => {
   const retry = () => {
     setAnswers({});
     setResult(null);
-    setSaveError(false);
+    setSaveError(null);
     setSecondsLeft(FINAL_EXAM_TIME_LIMIT_MIN * 60); // reinicia el contador del nuevo intento
   };
 
@@ -107,13 +99,16 @@ const QuizSection = ({ course, field, isFinal }) => {
   }, [timed, secondsLeft]);
 
   // ----- CRUD de preguntas (solo profesor/admin) -----
-  const saveQuestions = (next) => updateCourse(course.id, { [field]: next });
-  const handleSaveQuestion = (data) => {
-    if (modal.question) return saveQuestions(questions.map((q) => (q.id === modal.question.id ? { ...q, ...data } : q)));
-    return saveQuestions([...questions, { id: crypto.randomUUID(), ...data }]);
-  };
-  const handleDeleteQuestion = (q) => {
-    if (window.confirm('¿Eliminar esta pregunta?')) saveQuestions(questions.filter((x) => x.id !== q.id));
+  // Cada pregunta es una fila en /api/preguntas/ y cada alternativa una fila en /api/opciones/.
+  const handleSaveQuestion = (data) => saveQuestion(course.id, field, data, modal.question);
+  const handleDeleteQuestion = async (q) => {
+    if (!window.confirm('¿Eliminar esta pregunta?')) return;
+    try {
+      await deleteQuestion(q.id);
+    } catch (err) {
+      console.error(err);
+      window.alert(`No se pudo eliminar: ${err.message}`);
+    }
   };
 
   // ----- Respuestas del alumno -----
@@ -122,7 +117,9 @@ const QuizSection = ({ course, field, isFinal }) => {
     const current = answers[qid] || [];
     setAnswer(qid, current.includes(i) ? current.filter((x) => x !== i) : [...current, i]);
   };
-  const highlightCorrect = (q, i) => result && q.type !== 'text' && q.correct.includes(i);
+  // Resaltar la opción correcta solo es posible si se conoce: el profesor/admin sí la recibe; el alumno no.
+  const knowsCorrect = (q) => q.correct.length > 0;
+  const highlightCorrect = (q, i) => result && q.type !== 'text' && knowsCorrect(q) && q.correct.includes(i);
 
   return (
     <div>
@@ -137,7 +134,6 @@ const QuizSection = ({ course, field, isFinal }) => {
               {result.percent >= PASS_PERCENT ? '¡Aprobado! Buen trabajo.' : `Necesitas ${PASS_PERCENT}% para aprobar.`}
             </p>
           )}
-          {saveError && <p className="text-sm text-red-600 mt-1">No se pudo guardar tu resultado. Avisa a tu profesor.</p>}
           {canRetry ? (
             <button onClick={retry} className="mt-3 text-sm text-primary font-medium hover:underline">Volver a intentar</button>
           ) : (
@@ -191,7 +187,8 @@ const QuizSection = ({ course, field, isFinal }) => {
         !locked && !(tracked && loadingSaved) && (
           <form onSubmit={handleSubmit} className="space-y-4">
             {questions.map((q, n) => {
-              const ok = result ? grade(q, answers[q.id]) : null;
+              // Lo dice el servidor: true/false, o null si no se corrige (respuesta corta).
+              const ok = result && q.id in result.detalle ? result.detalle[q.id] : null;
               return (
                 <fieldset key={q.id} disabled={!!result} className="bg-white rounded-lg shadow-sm p-6 relative focus-within:border-l-4 focus-within:border-primary">
                   {isStaff && (
@@ -235,12 +232,14 @@ const QuizSection = ({ course, field, isFinal }) => {
                   {result && ok !== null && (
                     <p className={`flex items-center gap-1.5 text-sm font-medium mt-3 ${ok ? 'text-green-600' : 'text-red-500'}`}>
                       {ok ? <CheckCircle2 size={16} /> : <XCircle size={16} />}
-                      {ok ? 'Correcta' : 'Incorrecta (las respuestas correctas están resaltadas)'}
+                      {ok ? 'Correcta' : knowsCorrect(q) ? 'Incorrecta (las respuestas correctas están resaltadas)' : 'Incorrecta'}
                     </p>
                   )}
                 </fieldset>
               );
             })}
+
+            {saveError && <p className="text-sm text-red-600">{saveError}</p>}
 
             {!result && (
               <button

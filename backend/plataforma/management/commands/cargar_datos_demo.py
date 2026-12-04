@@ -54,6 +54,24 @@ CURSOS = [
      'Guía paso a paso para escribir un plan de parto realista y respetuoso.'),
 ]
 
+# Imagen de portada de cada curso, en el MISMO orden que CURSOS. Son fotos gratuitas de Unsplash
+# (las 6 primeras son las que tenía la página cuando usaba Firebase).
+_UNSPLASH = 'https://images.unsplash.com/photo-{}?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80'
+IMAGENES = [_UNSPLASH.format(foto) for foto in [
+    '1571019614242-c5c5dee9f50b',  # Fisio-balón
+    '1581056771107-24ca5f033842',  # Normativa legal
+    '1608571423902-eed4a5ad8108',  # Aromaterapia
+    '1544367567-0f2fcb009e0b',     # Rebozo
+    '1519494026892-80bbd2d6fd0d',  # Camilla de parto
+    '1519681393784-d120267933ba',  # Musicoterapia
+    '1543270216-7c25819fe5af',     # Respiración y relajación
+    '1535571393765-ea44927160be',  # Puerperio
+    '1758748101944-e06cb5fca43b',  # Lactancia materna
+    '1457342813143-a1ae27448a82',  # Masaje perineal
+    '1710897872810-363b7a8d3f95',  # Posiciones verticales
+    '1568150302922-e2eb36bfdc28',  # Plan de parto
+]]
+
 
 class Command(BaseCommand):
     help = 'Carga usuarios, cursos y contenido de ejemplo para demostrar la API (sin duplicar).'
@@ -79,11 +97,23 @@ class Command(BaseCommand):
             Perfil.objects.update_or_create(usuario=usuario, defaults={'rol': rol})
 
     def _cursos(self):
+        # programa de la experiencia Unity que abre cada curso inmersivo (los demás abren la mesa UCEN)
+        modulos = {CURSOS[0][0]: 'fisio', CURSOS[1][0]: 'legal'}
         for posicion, (titulo, autor, inmersivo, descripcion) in enumerate(CURSOS):
-            Curso.objects.get_or_create(titulo=titulo, defaults={
+            curso, _ = Curso.objects.get_or_create(titulo=titulo, defaults={
                 'autor': autor, 'es_inmersivo': inmersivo, 'descripcion': descripcion, 'orden': posicion,
-                'evaluacion': 'Realiza el test práctico y la prueba final de este curso.',
+                'evaluacion': 'Realiza la prueba final de este curso.', 'url_imagen': IMAGENES[posicion],
             })
+            # Completa lo que falte en cursos que ya existían, sin pisar lo que haya elegido un profesor.
+            cambios = []
+            if titulo in modulos and not curso.modulo_inmersivo:
+                curso.modulo_inmersivo = modulos[titulo]
+                cambios.append('modulo_inmersivo')
+            if not curso.url_imagen:
+                curso.url_imagen = IMAGENES[posicion]
+                cambios.append('url_imagen')
+            if cambios:
+                curso.save(update_fields=cambios)
 
     def _contenido_del_primer_curso(self):
         curso = Curso.objects.get(titulo=CURSOS[0][0])

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Play, BookOpen, ClipboardCheck, FileQuestion, Pencil, Glasses, Monitor, ArrowRight } from 'lucide-react';
 import { useParams, Link } from 'react-router-dom';
-import { useCourse } from '../hooks/useFirestore';
+import { useCourse } from '../hooks/useApi';
 import { useAuth } from '../context/AuthContext';
 import CourseFormModal from '../components/CourseFormModal';
 import { toEmbedUrl } from '../utils/video';
@@ -24,7 +24,7 @@ const Lesson = () => {
 
   if (loading) return <div className="text-center p-10">Cargando...</div>;
 
-  // Si el curso no existe en Firestore (o fue eliminado)
+  // Si el curso no existe en el Backend (o fue eliminado)
   if (!course) {
     return (
       <div className="max-w-xl mx-auto text-center py-24 px-4">

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import { useCourse } from '../hooks/useFirestore';
+import { useCourse } from '../hooks/useApi';
 import { useAuth } from '../context/AuthContext';
 import QuizSection from '../components/QuizSection';
 import { FINAL_EXAM_TIME_LIMIT_MIN } from '../constants';

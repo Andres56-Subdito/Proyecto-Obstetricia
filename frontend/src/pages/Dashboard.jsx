@@ -2,11 +2,11 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useCourses, useResults } from '../hooks/useFirestore';
+import { useCourses, useResults } from '../hooks/useApi';
 import { PASS_PERCENT } from '../constants';
 
 // Panel del ALUMNO: ve todos los cursos y el resultado de su última prueba en cada uno.
-// (Antes eran datos de ejemplo; ahora vienen de Firestore: colección "results".)
+// (Vienen del Backend: GET /api/resultados/, que al alumno le entrega solo los suyos.)
 const Dashboard = () => {
   const { user } = useAuth();
   const { data: courses, loading } = useCourses();

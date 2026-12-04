@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { ChevronDown, Menu, X, LogOut, User as UserIcon } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useCourses, useSiteBlocks } from '../hooks/useFirestore';
+import { useCourses, useSiteBlocks } from '../hooks/useApi';
 import { useClickOutside } from '../hooks/useClickOutside';
 import SearchBox from './SearchBox';
 import { ROLES, ROLE_LABELS } from '../constants';
@@ -29,7 +29,7 @@ const Navbar = () => {
     navigate('/login');
   };
 
-  // El menú desplegable se construye con los cursos guardados en Firestore:
+  // El menú desplegable se construye con los cursos que entrega la API:
   // si un profesor crea, renombra o borra un curso, el menú se actualiza solo.
   const menuItems = (courses || []).map((c) => ({ name: c.title, id: c.id }));
 

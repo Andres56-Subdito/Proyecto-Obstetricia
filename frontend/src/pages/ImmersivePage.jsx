@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Glasses, Monitor, Download, Keyboard, Mouse, MousePointerClick, Move, RotateCcw } from 'lucide-react';
-import { useCourse } from '../hooks/useFirestore';
+import { useCourse } from '../hooks/useApi';
 import { useAuth } from '../context/AuthContext';
 import ImmersivePlayer from '../components/ImmersivePlayer';
 import { QUEST_APP_URL, immersiveModuleLabel } from '../constants';

@@ -1,10 +1,10 @@
 # Sentir Nacer — Plataforma educativa de Obstetricia
 
-El proyecto está separado en dos partes independientes:
+El proyecto tiene dos partes que corren por separado y se comunican por HTTP (JSON):
 
 ```
 Proyecto Obstetricia/
-├── frontend/     Interfaz (React + Vite + Tailwind) — proyecto de la EVA1
+├── frontend/     Interfaz (React + Vite + Tailwind) — proyecto de la EVA1, con realidad inmersiva y videos 360°
 ├── backend/      API REST (Python + Django + Django REST Framework)
 │   ├── manage.py
 │   ├── requirements.txt
@@ -14,7 +14,89 @@ Proyecto Obstetricia/
 └── README.md
 ```
 
-> El Frontend **no está conectado** al Backend (eso se hace en la Unidad IV). Cada parte se ejecuta por separado.
+> **El Frontend obtiene todos sus datos del Backend** con `fetch` (ver la sección Frontend al final).
+> Para usar la página hay que tener **los dos servidores corriendo a la vez**: `python manage.py runserver` (puerto 8000)
+> y `npm run dev` (puerto 5173).
+
+---
+
+# Inicio rápido
+
+## 1. Qué instalar antes (una sola vez por computador)
+
+| Programa | Versión | Para qué | Cómo comprobar que está |
+|---|---|---|---|
+| **Python** | 3.12 o más nuevo | Backend (Django) | `python --version` |
+| **Node.js** | 20.19+ o 22.12+ (recomendado: la versión LTS actual) | Página (React + Vite) | `node -v` |
+| **Git** | cualquiera reciente | Bajar el proyecto y subir los cambios | `git --version` |
+
+No hace falta instalar una base de datos: el Backend usa **SQLite**, que viene con Python (se crea sola en `backend/db.sqlite3`).
+
+## 2. Bajar el proyecto
+
+```bash
+git clone https://github.com/Andres56-Subdito/Proyecto-Obstetricia.git
+cd Proyecto-Obstetricia
+```
+
+## 3. Levantar el Backend (Terminal 1)
+
+```bash
+cd backend
+python -m venv venv                 # crea el entorno virtual (solo la primera vez)
+venv\Scripts\Activate.ps1           # actívalo (PowerShell). Git Bash: source venv/Scripts/activate
+pip install -r requirements.txt     # instala Django, DRF, django-filter y django-cors-headers (solo la primera vez)
+python manage.py migrate            # crea o actualiza las tablas
+python manage.py cargar_datos_demo  # usuarios, cursos y preguntas de ejemplo (se puede repetir sin duplicar)
+python manage.py runserver          # deja la API en http://127.0.0.1:8000/api/
+```
+
+> Si aparece `No module named 'django'`, el entorno virtual no está activado: la línea de la terminal debe empezar con **`(venv)`**.
+> Hay que activarlo cada vez que abres una terminal nueva.
+
+## 4. Levantar la página (Terminal 2, sin cerrar la 1)
+
+```bash
+cd frontend
+copy .env.example .env.local        # solo la primera vez (Git Bash: cp .env.example .env.local)
+npm install                         # solo la primera vez, o cuando cambie package.json
+npm run dev                         # deja la página en http://localhost:5173
+```
+
+`.env.local` trae `VITE_API_URL=http://127.0.0.1:8000/api`, la dirección del Backend. Si la cambias, reinicia `npm run dev`.
+
+## 5. Usuarios para entrar
+
+`cargar_datos_demo` crea un usuario por rol. La contraseña de los tres es **`demo12345`** (solo para uso local; se cambia
+con `python manage.py cargar_datos_demo --password OtraClave123`):
+
+| Correo | Rol | Al entrar va a… |
+|---|---|---|
+| `alumno@demo.cl` | Alumno | Mi Panel (sus cursos y notas) |
+| `profesor@demo.cl` | Profesor | Panel del Profesor (cursos y resultados) |
+| `admin@demo.cl` | Administrador | Panel de Administración (cursos, resultados y usuarios) |
+
+## 6. Crear más usuarios
+
+**No hay registro público**: las cuentas las crea el administrador. Hay dos formas:
+
+1. **Desde la página** (lo normal): entra como administrador → **Panel → Usuarios y accesos → Nuevo usuario** → nombre, correo,
+   contraseña inicial y rol (Alumno, Profesor o Administrador). En la misma pestaña se cambia el rol de una cuenta o se le
+   **revoca el acceso** (la cuenta queda desactivada y ya no puede entrar).
+2. **Desde la terminal** (para el primer administrador, por ejemplo en una base de datos vacía), con el `(venv)` activo:
+   ```bash
+   python manage.py createsuperuser
+   ```
+   Un superusuario siempre tiene el rol **Administrador** y también entra al panel de Django en <http://127.0.0.1:8000/admin/>.
+
+**Reglas de la contraseña** (las revisa el Backend; si no se cumplen, responde `400` con el motivo):
+- mínimo **8 caracteres**;
+- que no sea una contraseña **común** (como `12345678` o `password`);
+- que **no sea solo números**;
+- que no se parezca al nombre o correo de la persona.
+
+**Límite de intentos:** tras **5 contraseñas incorrectas**, esa cuenta queda bloqueada **5 minutos** (la página avisa cuánto
+esperar).
 
 ---
 
@@ -78,16 +160,17 @@ botones para editar (PUT) y eliminar (DELETE). El panel de administración de Dj
 
 ## Modelos y relaciones
 
-Cada modelo equivale a una colección de Firebase del Frontend:
+Cada modelo reemplaza una colección que el Frontend tenía en Firebase:
 
-| Modelo | Firebase | Qué guarda | Relación |
+| Modelo | Antes en Firebase | Qué guarda | Relación |
 |---|---|---|---|
 | `Perfil` | `users` | Rol de cada persona: alumno, profesor o admin | `usuario` → User (uno a uno) |
-| `Curso` | `courses` | Cursos (título, imagen, autor, descripción, orden…) | — |
-| `BloqueContenido` | `courses.teoria / practica` | Bloques de los apartados Teórico y Práctico | `curso` → Curso |
+| `Curso` | `courses` | Cursos (título, imagen, autor, descripción, orden, programa inmersivo…) | — |
+| `BloqueContenido` | `courses.teoria / practica` | Bloques del Teórico y del Práctico (en el Práctico, videos 360° con su `.mp4` y guía) | `curso` → Curso |
 | `Pregunta` | `courses.practicaTest / prueba` | Preguntas del test práctico y de la Prueba final | `curso` → Curso |
 | `Opcion` | `question.options` | Alternativas de cada pregunta (cuál es la correcta) | `pregunta` → Pregunta |
 | `Resultado` | `results` | Nota de la Prueba de un alumno y permiso para repetirla | `alumno` → User, `curso` → Curso |
+| `ResultadoInmersivo` | `immersiveResults` | Cada evaluación terminada dentro de la experiencia Unity (intentos ilimitados) | `alumno` → User, `curso` → Curso |
 | `BloqueInicio` | `siteBlocks` | Bloques «Más información» de la portada | — |
 | `TextoSitio` | `siteContent` | Textos editables de la portada | — |
 
@@ -133,6 +216,7 @@ Cada recurso tiene el CRUD completo: `GET` (listar), `POST` (crear) en la ruta d
 | `/api/bloques/` | Bloques Teórico / Práctico | Profesor y Admin |
 | `/api/preguntas/` y `/api/opciones/` | Preguntas y sus alternativas | Profesor y Admin |
 | `/api/resultados/` | Notas; solo `PATCH repeticion_permitida` y `DELETE` | Profesor y Admin / Admin |
+| `/api/resultados-inmersivos/` | Resultados de la experiencia Unity; `POST` (a nombre de quien envía) y `DELETE` | Todos / Admin |
 | `/api/bloques-inicio/` | Bloques «Más información» de la portada | Profesor y Admin |
 | `/api/textos-sitio/` | Textos editables de la portada | Admin |
 
@@ -158,4 +242,14 @@ y las reglas de la Prueba (un solo intento hasta que el profesor lo autorice). D
 
 # Frontend
 
-Ver [frontend/README.md](frontend/README.md). Se ejecuta con `cd frontend`, `npm install` y `npm run dev`.
+Ver [frontend/README.md](frontend/README.md). Se ejecuta con `cd frontend`, `npm install` y `npm run dev`
+(antes, copiar `frontend/.env.example` como `frontend/.env.local`).
+
+## Cómo se conectan el Frontend y el Backend
+
+- **CORS:** el Backend autoriza solo el origen de la página (`CORS_ALLOWED_ORIGINS` en `backend/config/settings.py`,
+  con la librería `django-cors-headers`). Sin esto, el navegador bloquea las peticiones de `localhost:5173` a `127.0.0.1:8000`.
+- **URL de la API como variable de entorno:** la página lee `VITE_API_URL` del archivo `frontend/.env.local`; nunca está
+  escrita en el código. En producción solo se cambia esa variable.
+- **`fetch`:** todas las peticiones salen de `frontend/src/services/api.js`, que agrega el token de la sesión.
+  `frontend/src/services/db.js` traduce los nombres del Backend (`titulo`) a los de la página (`title`).

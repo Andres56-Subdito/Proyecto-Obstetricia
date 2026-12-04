@@ -9,7 +9,7 @@ import { IMMERSIVE_MODULES } from '../constants';
 // - Si recibe `course`, edita ese curso; si no, crea uno nuevo.
 // - `nextOrder` es la posición que tendrá un curso nuevo (al final de la lista).
 // PARA AGREGAR UN CAMPO AL CURSO (ej. "duración"):
-//   1) agrega `duration: ''` en COURSE_DEFAULTS de services/db.js
+//   1) agrega el campo al modelo Curso del Backend y su traducción en CURSO_A_API y aCurso() de services/db.js
 //   2) agrégalo en EMPTY de aquí abajo y un <Field> en el formulario
 //   3) muéstralo donde quieras (Lesson.jsx, CourseCard.jsx...)
 // =====================================================================
@@ -38,7 +38,7 @@ const CourseFormModal = ({ course, nextOrder = 0, onClose }) => {
       onClose();
     } catch (err) {
       console.error(err);
-      setError('No se pudo guardar el curso. Verifica tus permisos e inténtalo de nuevo.');
+      setError(err.status === 400 ? `No se pudo guardar: ${err.message}` : 'No se pudo guardar el curso. Verifica tus permisos e inténtalo de nuevo.');
       setSaving(false);
     }
   };

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Plus, Glasses } from 'lucide-react';
-import { useCourse } from '../hooks/useFirestore';
+import { useCourse } from '../hooks/useApi';
 import { useAuth } from '../context/AuthContext';
-import { updateCourse } from '../services/db';
+import { createBlock, updateBlock, deleteBlock } from '../services/db';
 import ContentBlock from '../components/ContentBlock';
 import BlockFormModal from '../components/BlockFormModal';
 import Practica360 from '../components/Practica360';
@@ -13,8 +13,9 @@ import { videosIncluidos } from '../data/videos360';
 // APARTADOS "TEÓRICO" y "PRÁCTICO"
 // =====================================================================
 // Una sola página sirve para los dos (App.jsx le pasa `section`):
-//   section="teoria"   -> guarda en  courses/{id}.teoria
-//   section="practica" -> guarda en  courses/{id}.practica  (se muestra como galería de videos 360°)
+//   section="teoria"   -> bloques con seccion="teoria"   (POST/PATCH/DELETE /api/bloques/)
+//   section="practica" -> bloques con seccion="practica" (se muestran como galería de videos 360°)
+// Cada bloque es una fila propia en el Backend: se crea, edita o borra de a uno.
 // Todos pueden LEER. Solo profesor/admin ven los botones de agregar, editar y borrar.
 // =====================================================================
 
@@ -61,16 +62,19 @@ const CourseBlocksPage = ({ section, title, emptyText }) => {
   const videosPractica =
     section === 'practica' ? [...videosIncluidos(id).map((v) => ({ ...v, incluido: true })), ...blocks.filter(tieneVideo)] : [];
 
-  // Guarda la lista COMPLETA de bloques del apartado en el curso.
-  const saveBlocks = (next) => updateCourse(id, { [section]: next });
+  // Guarda UN bloque: PATCH /api/bloques/{id}/ si se edita, POST /api/bloques/ si es nuevo.
+  const handleSave = (values) =>
+    modal.block ? updateBlock(modal.block.id, values) : createBlock(id, section, values);
 
-  const handleSave = (values) => {
-    if (modal.block) return saveBlocks(blocks.map((b) => (b.id === modal.block.id ? { ...b, ...values } : b)));
-    return saveBlocks([...blocks, { id: crypto.randomUUID(), ...values }]);
-  };
-
-  const handleDelete = (block) => {
-    if (window.confirm(`¿Eliminar "${block.title}"?`)) saveBlocks(blocks.filter((b) => b.id !== block.id));
+  // Borra UN bloque: DELETE /api/bloques/{id}/
+  const handleDelete = async (block) => {
+    if (!window.confirm(`¿Eliminar "${block.title}"?`)) return;
+    try {
+      await deleteBlock(block.id);
+    } catch (err) {
+      console.error(err);
+      window.alert(`No se pudo eliminar: ${err.message}`);
+    }
   };
 
   return (

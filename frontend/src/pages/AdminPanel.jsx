@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PlusCircle, Edit, Trash2, ArrowUp, ArrowDown, ExternalLink, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useCourses, useResults, useUsers, useImmersiveResults } from '../hooks/useFirestore';
+import { useCourses, useResults, useUsers, useImmersiveResults } from '../hooks/useApi';
 import {
-  deleteCourse, swapCourseOrder, seedCourses, setUserRole, setRetakeAllowed,
+  deleteCourse, swapCourseOrder, setUserRole, setRetakeAllowed,
   createUserAccount, deleteUserProfile,
 } from '../services/db';
 import CourseFormModal from '../components/CourseFormModal';
@@ -56,7 +56,7 @@ const CoursesTab = ({ isAdmin }) => {
       await fn();
     } catch (err) {
       console.error(err);
-      alert('La operación falló. Revisa tus permisos y las reglas de Firestore.');
+      alert(`La operación falló: ${err.message}`);
     }
     setBusy(false);
   };
@@ -96,10 +96,8 @@ const CoursesTab = ({ isAdmin }) => {
             {!loading && list.length === 0 && (
               <tr>
                 <td colSpan={4} className="px-6 py-8 text-center text-gray-500">
-                  No hay cursos todavía.{' '}
-                  <button onClick={() => run(seedCourses)} disabled={busy} className="text-primary font-medium hover:underline">
-                    Cargar cursos iniciales
-                  </button>
+                  No hay cursos todavía. Crea uno con «Nuevo Curso» o carga los de ejemplo en el Backend con{' '}
+                  <code className="bg-gray-100 px-1 rounded">python manage.py cargar_datos_demo</code>.
                 </td>
               </tr>
             )}
@@ -200,7 +198,7 @@ const ImmersiveResultsTable = ({ user }) => {
                 <td className={`${td} text-sm text-gray-600`}>{r.courseTitle}</td>
                 <td className={`${td} text-sm text-gray-600`}>{r.module}</td>
                 <td className={`${td} text-sm font-semibold text-gray-700`}>{r.correct}/{r.total} ({r.percent}%)</td>
-                <td className={`${td} text-sm text-gray-500`}>{r.createdAt?.toDate().toLocaleString('es-CL') ?? '—'}</td>
+                <td className={`${td} text-sm text-gray-500`}>{r.createdAt ? r.createdAt.toLocaleString('es-CL') : '—'}</td>
               </tr>
             ))}
           </tbody>
@@ -260,7 +258,7 @@ const ResultsTab = ({ user }) => {
                 <td className={`${td} text-sm text-gray-600`}>{r.courseTitle}</td>
                 <td className={`${td} text-sm font-semibold text-gray-700`}>{r.score}/{r.total} ({r.percent}%)</td>
                 <td className={`${td} text-sm text-gray-500`}>{r.attempts ?? 1}</td>
-                <td className={`${td} text-sm text-gray-500`}>{r.createdAt?.toDate().toLocaleString('es-CL') ?? '—'}</td>
+                <td className={`${td} text-sm text-gray-500`}>{r.createdAt ? r.createdAt.toLocaleString('es-CL') : '—'}</td>
                 <td className={td}>
                   <div className="flex items-center gap-2">
                     <Toggle
@@ -279,7 +277,7 @@ const ResultsTab = ({ user }) => {
       </div>
       <p className="text-xs text-gray-400 mt-3">
         La Prueba final se rinde una sola vez. Activa «Permitir repetir» para que ese alumno pueda volver a rendirla;
-        el permiso se consume al enviar el nuevo intento. El test del apartado Práctico no necesita permiso (intentos ilimitados).
+        el permiso se consume al enviar el nuevo intento.
       </p>
 
       <ImmersiveResultsTable user={user} />
@@ -305,12 +303,8 @@ const NewUserModal = ({ onClose }) => {
       onClose();
     } catch (err) {
       console.error(err);
-      setError(
-        err.code === 'auth/email-already-in-use' ? 'Ese correo ya tiene una cuenta.'
-          : err.code === 'auth/weak-password' ? 'La contraseña debe tener al menos 6 caracteres.'
-            : err.code === 'auth/invalid-email' ? 'El correo no es válido.'
-              : 'No se pudo crear el usuario. Revisa tus permisos.',
-      );
+      // 400 = el Backend rechazó un dato (correo repetido, contraseña débil...): se muestra su motivo.
+      setError(err.status === 400 ? `No se pudo crear: ${err.message}` : 'No se pudo crear el usuario. Revisa tus permisos.');
       setSaving(false);
     }
   };
@@ -324,8 +318,9 @@ const NewUserModal = ({ onClose }) => {
         <Field label="Correo electrónico">
           <input type="email" required value={values.email} onChange={set('email')} className={inputClass} />
         </Field>
-        <Field label="Contraseña inicial (mínimo 6 caracteres)">
-          <input type="text" required minLength={6} value={values.password} onChange={set('password')} className={inputClass} />
+        {/* El Backend exige mínimo 8 caracteres, que no sea común ni solo números (validadores de Django) */}
+        <Field label="Contraseña inicial (mínimo 8 caracteres, no solo números)">
+          <input type="text" required minLength={8} value={values.password} onChange={set('password')} className={inputClass} />
         </Field>
         <Field label="Rol">
           <select value={values.role} onChange={set('role')} className={inputClass}>
@@ -347,7 +342,7 @@ const UsersTab = ({ currentUser }) => {
       await setUserRole(u.id, role);
     } catch (err) {
       console.error(err);
-      alert('No se pudo cambiar el rol.');
+      alert(`No se pudo cambiar el rol: ${err.message}`);
     }
   };
 
@@ -357,7 +352,7 @@ const UsersTab = ({ currentUser }) => {
       await deleteUserProfile(u.id);
     } catch (err) {
       console.error(err);
-      alert('No se pudo revocar el acceso.');
+      alert(`No se pudo revocar el acceso: ${err.message}`);
     }
   };
 
@@ -392,7 +387,7 @@ const UsersTab = ({ currentUser }) => {
                   {/* El admin no puede cambiar su propio rol (evita quedarse sin administradores) */}
                   <select
                     value={u.role}
-                    disabled={u.id === currentUser.uid}
+                    disabled={u.uid === currentUser.uid}
                     onChange={(e) => handleChange(u, e.target.value)}
                     className="border border-gray-300 rounded-md px-2 py-1 text-sm focus:ring-primary focus:border-primary outline-none disabled:bg-gray-100"
                   >
@@ -404,7 +399,7 @@ const UsersTab = ({ currentUser }) => {
                 <td className={`${td} text-right`}>
                   <button
                     onClick={() => handleRevoke(u)}
-                    disabled={u.id === currentUser.uid}
+                    disabled={u.uid === currentUser.uid}
                     aria-label="Revocar acceso"
                     className="text-red-500 hover:text-red-700 disabled:opacity-30"
                   >
@@ -417,8 +412,8 @@ const UsersTab = ({ currentUser }) => {
         </table>
       </div>
       <p className="text-xs text-gray-400 mt-3">
-        Las cuentas solo se crean aquí (no hay registro público). «Revocar acceso» impide iniciar sesión; para eliminar
-        definitivamente el correo, bórralo también en Firebase Authentication.
+        Las cuentas solo se crean aquí (no hay registro público). «Revocar acceso» desactiva la cuenta: ya no puede
+        iniciar sesión, pero sus resultados se conservan. Para borrarla definitivamente, usa el panel /admin/ del Backend.
       </p>
 
       {showNew && <NewUserModal onClose={() => setShowNew(false)} />}

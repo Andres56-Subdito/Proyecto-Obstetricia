@@ -1,18 +1,15 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 
-// Traduce los códigos de error de Firebase a mensajes en español.
+// Traduce los códigos HTTP que responde el Backend (POST /api/login/) a mensajes en español.
 // Para cambiar un mensaje, edita el texto de la derecha.
 const AUTH_ERRORS = {
-  'auth/invalid-credential': 'Correo o contraseña incorrectos',
-  'auth/invalid-email': 'El correo no es válido',
-  'auth/user-not-found': 'Correo o contraseña incorrectos',
-  'auth/wrong-password': 'Correo o contraseña incorrectos',
-  'auth/user-disabled': 'Esta cuenta está deshabilitada',
-  'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo',
-  'auth/network-request-failed': 'Sin conexión con Firebase. Revisa tu internet',
-  'app/no-profile': 'Tu cuenta no tiene acceso a la plataforma. Contacta al administrador',
-  'permission-denied': 'Tu cuenta no tiene acceso a la plataforma. Contacta al administrador',
+  0: 'Sin conexión con el servidor. Revisa que el Backend esté funcionando',
+  400: 'Completa el correo y la contraseña',
+  401: 'Correo o contraseña incorrectos',
+  403: 'Tu cuenta no tiene acceso a la plataforma. Contacta al administrador',
+  // 429: límite de intentos (anti fuerza bruta). Se muestra el mensaje del Backend, que dice cuántos minutos esperar.
+  429: 'Demasiados intentos fallidos. Espera unos minutos e inténtalo de nuevo',
 };
 
 // Formulario de INICIO DE SESIÓN (no hay registro: las cuentas las crea el administrador).
@@ -33,7 +30,11 @@ const AuthForm = () => {
     try {
       await login(email, password);
     } catch (err) {
-      setError(AUTH_ERRORS[err.code] || 'Ocurrió un error. Inténtalo de nuevo');
+      setError(
+        err.status === 429 && err.message
+          ? err.message
+          : AUTH_ERRORS[err.status] || 'Ocurrió un error. Inténtalo de nuevo',
+      );
       setIsLoading(false);
     }
   };

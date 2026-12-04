@@ -11,14 +11,14 @@ import AdminPanel from './pages/AdminPanel';
 import AuthForm from './components/AuthForm';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SiteContentProvider } from './context/SiteContentContext';
-import { firebaseConfigured } from './firebase';
+import { apiConfigurada } from './services/api';
 import { ROLES, homeForRole } from './constants';
 
 // ---------------------------------------------------------------------
 // RUTAS PROTEGIDAS POR ROL
 // `roles` = lista de roles que pueden entrar a esa pantalla concreta.
 // Ej: <ProtectedRoute roles={[ROLES.PROFESOR, ROLES.ADMIN]}> ... </ProtectedRoute>
-// (Ojo: esto solo oculta pantallas. La seguridad real está en firestore.rules)
+// (Ojo: esto solo oculta pantallas. La seguridad real está en el Backend: backend/plataforma/permisos.py)
 // ---------------------------------------------------------------------
 const ProtectedRoute = ({ children, roles }) => {
   const { user } = useAuth();
@@ -34,17 +34,18 @@ const LoginPage = () => (
   </div>
 );
 
-// Pantalla que se muestra si todavía no se pegaron las claves de Firebase en .env.local
+// Pantalla que se muestra si falta la URL de la API (VITE_API_URL) en .env.local
 const MissingConfig = () => (
   <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
     <div className="max-w-lg bg-white rounded-lg shadow-md border border-gray-100 p-8">
-      <h1 className="text-xl font-bold text-primary-dark mb-3">Falta configurar Firebase</h1>
+      <h1 className="text-xl font-bold text-primary-dark mb-3">Falta configurar la URL de la API</h1>
       <p className="text-gray-600 text-sm mb-3">
         Copia el archivo <code className="bg-gray-100 px-1 rounded">.env.example</code> como{' '}
-        <code className="bg-gray-100 px-1 rounded">.env.local</code>, pega las claves de tu proyecto de Firebase
+        <code className="bg-gray-100 px-1 rounded">.env.local</code>, revisa que tenga{' '}
+        <code className="bg-gray-100 px-1 rounded">VITE_API_URL</code> con la dirección del Backend
         y reinicia <code className="bg-gray-100 px-1 rounded">npm run dev</code>.
       </p>
-      <p className="text-gray-500 text-sm">Los pasos completos están en GUIA_PERSONALIZACION.md.</p>
+      <p className="text-gray-500 text-sm">Los pasos completos están en el README del frontend.</p>
     </div>
   </div>
 );
@@ -115,7 +116,7 @@ function AppShell() {
 }
 
 function App() {
-  if (!firebaseConfigured) return <MissingConfig />;
+  if (!apiConfigurada) return <MissingConfig />;
 
   return (
     <AuthProvider>

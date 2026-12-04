@@ -1,73 +1,69 @@
 // =====================================================================
-// CONTEXTO DE AUTENTICACIÓN (Firebase Authentication + rol en Firestore)
+// CONTEXTO DE AUTENTICACIÓN (login con token contra la API de Django)
 // =====================================================================
-// - Firebase Authentication valida el correo y la contraseña.
-// - Firestore valida que la persona tenga un PERFIL habilitado: users/{uid} con su `role`.
-//   Si tiene cuenta en Authentication pero no perfil, NO puede entrar (acceso revocado).
+// - POST /api/login/ valida el correo y la contraseña y devuelve un TOKEN + los datos de la persona
+//   (nombre y ROL). El token se guarda en localStorage y api.js lo envía en cada petición.
+// - Al recargar la página, si hay un token guardado, GET /api/usuarios/me/ dice quién es y qué rol tiene.
+// - Si la cuenta no tiene rol o fue desactivada, el Backend responde 403/401 y no se puede entrar.
 // - NO existe registro público: las cuentas las crea el Administrador (Panel > Usuarios).
 // - Cualquier componente puede leer `user`, `isStaff`, `isAdmin` con:  const { user } = useAuth();
 // =====================================================================
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
-import { auth, db } from '../firebase';
+import { guardarToken, leerToken } from '../services/api';
+import { cerrarSesion, iniciarSesion, obtenerSesion } from '../services/db';
 import { ROLES } from '../constants';
 
 export const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
 
-// Lee el perfil (nombre + rol) desde Firestore. Lanza 'app/no-profile' si no existe
-// o si el rol no es válido; AuthForm traduce ese código a un mensaje para la persona.
-async function loadProfile(fbUser) {
-  const snap = await getDoc(doc(db, 'users', fbUser.uid));
-  const data = snap.exists() ? snap.data() : null;
-
-  if (!data || !Object.values(ROLES).includes(data.role)) {
-    const err = new Error('La cuenta no tiene un perfil habilitado');
-    err.code = 'app/no-profile';
-    throw err;
-  }
-  return { uid: fbUser.uid, email: fbUser.email, name: data.name, role: data.role };
-}
-
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  // Solo hay algo que esperar si quedó un token guardado de una visita anterior.
+  const [loading, setLoading] = useState(() => Boolean(leerToken()));
 
-  // Firebase avisa aquí cada vez que alguien inicia o cierra sesión (también al recargar la página).
+  // Al abrir la página: si quedó un token guardado, se recupera la sesión con /usuarios/me/.
   useEffect(() => {
-    return onAuthStateChanged(auth, async (fbUser) => {
-      if (!fbUser) {
+    if (!leerToken()) return;
+    obtenerSesion()
+      .then(setUser)
+      .catch((err) => {
+        console.error('No se pudo recuperar la sesión:', err);
+        if (err.status === 401 || err.status === 403) guardarToken(null); // token vencido o sin acceso
         setUser(null);
-        setLoading(false);
-        return;
-      }
-      try {
-        setUser(await loadProfile(fbUser));
-      } catch (err) {
-        console.error('No se pudo leer el perfil:', err);
-        setUser(null);
-        await signOut(auth); // sin perfil válido no se mantiene la sesión
-      } finally {
-        setLoading(false);
-      }
-    });
+      })
+      .finally(() => setLoading(false));
   }, []);
 
-  // Inicio de sesión. Si algo falla, el error llega a AuthForm para mostrar el mensaje.
+  // Si el Backend rechaza el token en cualquier petición (401), se cierra la sesión en la página.
+  useEffect(() => {
+    const alExpirar = () => setUser(null);
+    window.addEventListener('api:sesion-expirada', alExpirar);
+    return () => window.removeEventListener('api:sesion-expirada', alExpirar);
+  }, []);
+
+  // Inicio de sesión. Si algo falla, el error (con su .status) llega a AuthForm para mostrar el mensaje.
   const login = async (email, password) => {
-    const cred = await signInWithEmailAndPassword(auth, email, password);
-    try {
-      const profile = await loadProfile(cred.user);
-      setUser(profile);
-      return profile;
-    } catch (err) {
-      await signOut(auth);
+    const { token, user: perfil } = await iniciarSesion(email, password);
+    if (!Object.values(ROLES).includes(perfil.role)) {
+      const err = new Error('La cuenta no tiene un perfil habilitado');
+      err.status = 403;
       throw err;
     }
+    guardarToken(token);
+    setUser(perfil);
+    return perfil;
   };
 
-  const logout = () => signOut(auth);
+  // Cierre de sesión: el Backend borra el token y la página lo olvida.
+  const logout = async () => {
+    try {
+      await cerrarSesion();
+    } catch (err) {
+      console.error('No se pudo cerrar la sesión en el servidor:', err);
+    }
+    guardarToken(null);
+    setUser(null);
+  };
 
   const isAdmin = user?.role === ROLES.ADMIN;
   const isStaff = user?.role === ROLES.PROFESOR || isAdmin; // profesor o administrador

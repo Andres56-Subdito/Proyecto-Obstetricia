@@ -10,8 +10,8 @@ import { UNITY_WEB_PATH } from '../constants';
 //   Web -> Unity : parámetros en la URL  ?modulo=fisio|legal|sala&alumno=Nombre
 //   Unity -> Web : window.postMessage({ type: 'obstetricia-resultado', module, correct, total, score })
 //                  (ver unity/Assets/Scripts/Obstetricia/Desktop/WebBridge.cs)
-// Cuando un ALUMNO termina una evaluación dentro de la experiencia, el resultado se guarda en
-// Firestore (colección immersiveResults). Profesores/admin la usan en modo vista previa.
+// Cuando un ALUMNO termina una evaluación dentro de la experiencia, el resultado se guarda en el
+// Backend (POST /api/resultados-inmersivos/). Profesores/admin la usan en modo vista previa.
 // =====================================================================
 
 const toInt = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.round(Number(v))) : null);

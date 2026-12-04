@@ -3,7 +3,7 @@
 // =====================================================================
 // Videos que aparecen siempre en el Práctico de un curso, sin tener que agregarlos desde el panel.
 // La clave es el id del curso (el de la URL: /curso/<id>/practico).
-// Los profesores pueden sumar más videos con "Agregar video 360°" (esos se guardan en Firestore).
+// Los profesores pueden sumar más videos con "Agregar video 360°" (esos se guardan en el Backend, /api/bloques/).
 //
 // Campos de cada video:
 //   title     Título de la tarjeta.
@@ -11,7 +11,7 @@
 //   videoUrl  Enlace de YouTube (se ve en 360° arrastrando; en las Quest se abre en YouTube VR).
 //   video360Url  (opcional) .mp4 360° para "Ver en VR" dentro de la página (WebXR), con guía. Puede ser un
 //                archivo de public/videos360/ (p. ej. '/videos360/mi-video.mp4', máx. ~100 MB para GitHub) o un
-//                enlace directo con CORS (p. ej. Firebase Storage). Google Drive y YouTube no sirven aquí.
+//                enlace directo con CORS (un servidor de archivos). Google Drive y YouTube no sirven aquí.
 //   guia360   (opcional) Guía del video: una línea por punto "minuto:segundo | texto | pausa".
 // =====================================================================
 

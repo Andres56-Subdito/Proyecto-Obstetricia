@@ -13,7 +13,7 @@ import { Play, Pause, RotateCcw, RotateCw, Glasses, Maximize, AlertTriangle } fr
 //   para que el docente explique o pregunte.
 //
 // El video debe ser un .mp4 equirectangular (2:1) con enlace DIRECTO y permiso CORS
-// (p. ej. Firebase Storage con CORS configurado). Un enlace de Google Drive o de YouTube no sirve aquí.
+// (un servidor de archivos con CORS configurado). Un enlace de Google Drive o de YouTube no sirve aquí.
 // =====================================================================
 
 /**

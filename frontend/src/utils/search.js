@@ -1,7 +1,7 @@
 // =====================================================================
 // MOTOR DE BÚSQUEDA (lupa del Navbar)
 // =====================================================================
-// Busca en memoria sobre los datos que ya están cargados desde Firestore
+// Busca en memoria sobre los datos que ya están cargados desde la API
 // (cursos, contenido Teórico/Práctico y bloques de la portada), así que es instantáneo
 // y no hace lecturas extra a la base de datos.
 // =====================================================================

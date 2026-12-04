@@ -1,7 +1,7 @@
 // Valores compartidos por toda la aplicación.
 
-// Los 3 perfiles de usuario. Estos textos son los que se guardan en Firestore
-// (users/{uid}.role) y los que comparan las reglas de seguridad (firestore.rules).
+// Los 3 perfiles de usuario. Estos textos son los mismos que guarda el Backend
+// (campo `rol` del modelo Perfil) y los que revisa backend/plataforma/permisos.py.
 export const ROLES = {
   ALUMNO: 'alumno',
   PROFESOR: 'profesor',
